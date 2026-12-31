@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Composizione di solidi – Basamento, lastra, piramide e parallelepipedo</title>
+<meta name="claude:search" content="Modello 3D esplorabile ricostruito da un disegno tecnico: Composizione di solidi – Basamento, lastra, piramide e parallelepipedo. Contiene: Basamento 6,5 × 8,0 × 1,5; Lastra 6,5 × 1,5 × 9,0; Piramide 4,0 × 4,0, h 6,0; Parallelepipedo 4,0 × 8,0 × 4,0. Si ruota con il mouse e si passa alle viste ortogonali (frontale, laterali, pianta), con quote, linee nascoste, trasparenza e proiezione a lati paralleli. Simile a un esercizio di disegno tecnico (proiezioni ortogonali, assonometria).">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#e8ecf1;--fg:#1c2733;--panel:#f7f9fb;--line:#b9c3cf;--acc:#2f3fd0;--stage:#eef1f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a22;--fg:#e4e9ef;--panel:#1d2530;--line:#3a4655;--acc:#8d9bff}}
+:root[data-theme="dark"]{--bg:#141a22;--fg:#e4e9ef;--panel:#1d2530;--line:#3a4655;--acc:#8d9bff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+header{padding:12px 16px 8px}
+h1{font-size:19px;margin:0;font-weight:650}
+header p{margin:2px 0 0;opacity:.75;font-size:13px}
+/* Il riquadro 3D resta chiaro anche in tema scuro: è il “foglio da disegno” e mantiene leggibili le linee scure */
+#v{flex:1;min-height:0;position:relative;touch-action:none;background:var(--stage);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+canvas{display:block;width:100%;height:100%}
+#dims{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+#dims .l{stroke:#c01f40;stroke-width:1;fill:none}
+#dims .a{fill:#c01f40;stroke:none}
+#dims text{font:12px Helvetica,Arial,sans-serif;fill:#9d1733;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px 12px}
+button{font:inherit;font-size:13px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
+.sp{flex:1}
+#q{position:absolute;left:12px;top:8px;max-width:calc(100% - 24px);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.6}
+#q i{display:inline-block;width:10px;height:10px;margin-right:6px;border:1px solid var(--fg)}
+#q:empty{display:none}
+[hidden]{display:none!important}
+#pobox[hidden],#pop[hidden]{display:none}
+#pop{position:fixed;left:50%;transform:translateX(-50%);bottom:72px;z-index:5;display:flex;flex-direction:column;gap:10px;width:230px;padding:12px;background:#fff;color:#1c2733;border:1px solid #b9c2cf;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13.5px}
+#post{font-size:12px}
+</style>
+</head>
+<body>
+<header><h1 id="ttl"></h1><p id="sub"></p></header>
+<div id="v"><div id="q"></div></div>
+<div class="bar" role="toolbar" aria-label="Viste">
+<button data-v="iso">Vista d’insieme</button><button id="zi" aria-label="Ingrandisci">Zoom +</button><button id="zo" aria-label="Riduci">Zoom −</button>
+<span class="sp"></span><button id="pn" aria-pressed="false">Pan</button><button id="qt" aria-pressed="false">Quote</button><button id="hl" aria-pressed="false">Linee nascoste</button><button id="pr" aria-pressed="false">Lati paralleli</button><button id="tr" aria-pressed="false">Trasparenza</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+/* ==========================================================================
+   SCHEDA DEL MODELLO  (l’unica parte da modificare; il resto è generico)
+   Convenzione assi: x = destra (vista frontale), y = alto, z = verso chi guarda
+   la vista frontale (la faccia anteriore del solido sta al valore massimo di z).
+   Origine consigliata: spigolo anteriore-sinistro-basso del modello  → ma si
+   usano coordinate positive ovunque sia possibile, con y = 0 come piano di appoggio.
+   ========================================================================== */
+const SPEC = /*SPEC_BEGIN*/{
+ "title": "Composizione di solidi – Basamento, lastra, piramide e parallelepipedo",
+ "unit": "cm",
+ "isoDir": [
+  -1,
+  1,
+  1
+ ],
+ "solids": [
+  {
+   "type": "box",
+   "label": "Basamento 6,5 × 8,0 × 1,5",
+   "color": "#f0954a",
+   "at": [
+    0.0,
+    0,
+    0
+   ],
+   "size": [
+    6.5,
+    1.5,
+    8
+   ]
+  },
+  {
+   "type": "box",
+   "label": "Lastra 6,5 × 1,5 × 9,0",
+   "color": "#f7c94b",
+   "at": [
+    0.0,
+    1.5,
+    0
+   ],
+   "size": [
+    6.5,
+    9,
+    1.5
+   ]
+  },
+  {
+   "type": "pyramid",
+   "label": "Piramide 4,0 × 4,0, h 6,0",
+   "color": "#f79a7d",
+   "at": [
+    0.0,
+    1.5,
+    4
+   ],
+   "size": [
+    4,
+    4
+   ],
+   "h": 6
+  },
+  {
+   "type": "box",
+   "label": "Parallelepipedo 4,0 × 8,0 × 4,0",
+   "color": "#9cc97a",
+   "at": [
+    6.5,
+    0,
+    0
+   ],
+   "size": [
+    4,
+    4,
+    8
+   ]
+  }
+ ],
+ "dims": [
+  {
+   "p": [
+    0.0,
+    0,
+    0
+   ],
+   "q": [
+    0.0,
+    0,
+    1.5
+   ],
+   "text": "1,5"
+  },
+  {
+   "p": [
+    0.0,
+    0,
+    1.5
+   ],
+   "q": [
+    0.0,
+    0,
+    4
+   ],
+   "text": "2,5"
+  },
+  {
+   "p": [
+    0.0,
+    0,
+    4
+   ],
+   "q": [
+    0.0,
+    0,
+    8
+   ],
+   "text": "4,0"
+  },
+  {
+   "p": [
+    0.0,
+    0,
+    0
+   ],
+   "q": [
+    0.0,
+    0,
+    8
+   ],
+   "text": "8,0"
+  },
+  {
+   "p": [
+    6.5,
+    0,
+    8
+   ],
+   "q": [
+    10.5,
+    0,
+    8
+   ],
+   "text": "4,0"
+  },
+  {
+   "p": [
+    4.0,
+    0,
+    8
+   ],
+   "q": [
+    6.5,
+    0,
+    8
+   ],
+   "text": "2,5"
+  },
+  {
+   "p": [
+    0.0,
+    0,
+    8
+   ],
+   "q": [
+    4.0,
+    0,
+    8
+   ],
+   "text": "4,0"
+  },
+  {
+   "p": [
+    0.0,
+    0,
+    8
+   ],
+   "q": [
+    10.5,
+    0,
+    8
+   ],
+   "text": "10,5"
+  },
+  {
+   "p": [
+    0.0,
+    0,
+    0
+   ],
+   "q": [
+    0.0,
+    1.5,
+    0
+   ],
+   "text": "1,5",
+   "off": [
+    -1,
+    0,
+    0
+   ],
+   "fixed": true
+  },
+  {
+   "p": [
+    0.0,
+    1.5,
+    0
+   ],
+   "q": [
+    0.0,
+    10.5,
+    0
+   ],
+   "text": "9,0",
+   "off": [
+    -1,
+    0,
+    0
+   ],
+   "fixed": true
+  },
+  {
+   "p": [
+    2.0,
+    1.5,
+    6
+   ],
+   "q": [
+    2.0,
+    7.5,
+    6
+   ],
+   "text": "6,0",
+   "libera": true
+  },
+  {
+   "p": [
+    10.5,
+    0,
+    8
+   ],
+   "q": [
+    10.5,
+    4,
+    8
+   ],
+   "text": "4,0",
+   "libera": true
+  }
+ ]
+}/*SPEC_END*/;
+
+/* ============================  PARTE GENERICA  ============================ */
+const S=SPEC;
+document.getElementById('ttl').textContent=S.title||'Modello 3D';
+document.getElementById('sub').textContent=S.subtitle||('Trascina per ruotare, scorri per ingrandire.'+(S.unit?' Unità: '+S.unit+'.':''));
+
+const el=document.getElementById('v');
+const scene=new THREE.Scene();
+const pcam=new THREE.PerspectiveCamera(30,1,0.1,1000);
+const ocam=new THREE.OrthographicCamera(-1,1,1,-1,0.1,1000);
+let cam=pcam;
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+el.insertBefore(ren.domElement,el.firstChild);
+const ctl=new THREE.OrbitControls(cam,ren.domElement);
+ctl.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x6b7686,0.7));
+const dl=new THREE.DirectionalLight(0xffffff,0.5);dl.position.set(-10,25,18);scene.add(dl);
+
+/* ---- materiali e spigoli (visibili + nascosti tratteggiati) ---- */
+const mats=[],hid=[],byColor={};
+function mat(c){if(!byColor[c]){const m=new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide,transparent:true,opacity:1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});mats.push(m);byColor[c]=m}return byColor[c]}
+const solids=new THREE.Group();scene.add(solids);
+function add(g,m,extra){
+  const o=new THREE.Mesh(g,m);
+  const base=Array.from(new THREE.EdgesGeometry(g,20).attributes.position.array),ex=[];
+  (extra||[]).forEach(v=>ex.push(v.x,v.y,v.z));
+  const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.Float32BufferAttribute(base.concat(ex),3));
+  const l=new THREE.LineSegments(eg,new THREE.LineBasicMaterial({color:0x1c2733}));
+  const h=new THREE.LineSegments(eg,new THREE.LineDashedMaterial({color:0x1c2733,dashSize:1,gapSize:.6,depthFunc:THREE.GreaterDepth,depthWrite:false,transparent:true}));
+  h.computeLineDistances();h.renderOrder=10;h.visible=false;hid.push(h);
+  o.userData={base:base,ex:ex,l:l,h:h};o.add(l);o.add(h);solids.add(o);return o}
+
+/* ---- costruzione dei solidi dalla scheda ---- */
+function axisMatrix(ax){const M=new THREE.Matrix4();if(ax==='x')M.makeRotationZ(-Math.PI/2);else if(ax==='z')M.makeRotationX(Math.PI/2);return M}
+const AXV={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
+/* applica una matrice; se è una specchiatura (det<0) inverte l’orientamento delle facce, altrimenti l’illuminazione risulta scura */
+function applyM(g,M){g.applyMatrix4(M);if(M.determinant()<0){
+  if(g.index){const a=g.index.array;for(let i=0;i<a.length;i+=3){const t=a[i+1];a[i+1]=a[i+2];a[i+2]=t}g.index.needsUpdate=true}
+  else for(const k in g.attributes){const at=g.attributes[k],n=at.itemSize,a=at.array;for(let i=0;i<at.count;i+=3)for(let j=0;j<n;j++){const t=a[(i+1)*n+j];a[(i+1)*n+j]=a[(i+2)*n+j];a[(i+2)*n+j]=t}}}}
+function makeSolid(s){
+  const t=s.type;let g,p=[0,0,0],extra=null;
+  if(t==='box'){
+    const [w,h,d]=s.size,a=s.at;g=new THREE.BoxGeometry(w,h,d);p=[a[0]+w/2,a[1]+h/2,a[2]+d/2];
+  }else if(t==='cylinder'||t==='cone'){
+    const ax=s.axis||'y',h=s.h,r1=(s.r!==undefined?s.r:s.r1),r2=(t==='cylinder'?r1:(s.r2||0)),b=s.base,M=axisMatrix(ax);
+    g=new THREE.CylinderGeometry(r2,r1,h,s.seg||64);g.applyMatrix4(M);
+    extra=[];[0,Math.PI/2,Math.PI,3*Math.PI/2].forEach(an=>{
+      extra.push(new THREE.Vector3(r1*Math.cos(an),-h/2,r1*Math.sin(an)).applyMatrix4(M),new THREE.Vector3(r2*Math.cos(an),h/2,r2*Math.sin(an)).applyMatrix4(M))});
+    const d=AXV[ax];p=[b[0]+d[0]*h/2,b[1]+d[1]*h/2,b[2]+d[2]*h/2];
+  }else if(t==='sphere'){
+    g=new THREE.SphereGeometry(s.r,48,32);p=s.center;
+  }else if(t==='prism'){
+    const V2=q=>new THREE.Vector2(q[0],q[1]);
+    const sh=new THREE.Shape(s.profile.map(V2));(s.holes||[]).forEach(hh=>sh.holes.push(new THREE.Path(hh.map(V2))));
+    g=new THREE.ExtrudeGeometry(sh,{depth:s.depth,bevelEnabled:false});
+    const pl=s.plane||'xy';
+    if(pl==='zy')applyM(g,new THREE.Matrix4().set(0,0,1,0, 0,1,0,0, 1,0,0,0, 0,0,0,1));      // (u,v,w)→(x=w,y=v,z=u)
+    else if(pl==='xz')applyM(g,new THREE.Matrix4().set(1,0,0,0, 0,0,1,0, 0,1,0,0, 0,0,0,1));  // (u,v,w)→(x=u,y=w,z=v)
+    p=s.at;
+  }else if(t==='pyramid'){
+    const [w,d]=s.size,h=s.h,a=s.at;
+    const P=[[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,0,d/2],[-w/2,0,d/2],[0,h,0]].map(q=>new THREE.Vector3(q[0],q[1],q[2]));
+    g=new THREE.BufferGeometry().setFromPoints(P);g.setIndex([0,2,1,0,3,2,0,1,4,1,2,4,2,3,4,3,0,4]);g=g.toNonIndexed();g.computeVertexNormals();
+    p=[a[0]+w/2,a[1],a[2]+d/2];
+  }else if(t==='polyhedron'){
+    const P=s.vertices.map(q=>new THREE.Vector3(q[0],q[1],q[2])),idx=[];
+    s.faces.forEach(f=>{for(let i=1;i<f.length-1;i++)idx.push(f[0],f[i],f[i+1])});
+    g=new THREE.BufferGeometry().setFromPoints(P);g.setIndex(idx);g=g.toNonIndexed();g.computeVertexNormals();
+  }else{console.warn('Tipo di solido sconosciuto:',t);return}
+  const o=add(g,mat(s.color||'#b8bcc4'),extra);o.position.set(p[0],p[1],p[2]);
+  if(s.rotY)o.rotation.y=THREE.MathUtils.degToRad(s.rotY);
+  return o}
+S.solids.forEach(makeSolid);
+
+/* ---- ingombro, centro, scala ---- */
+const box=new THREE.Box3().setFromObject(solids);
+const tgt=box.getCenter(new THREE.Vector3());
+const R=Math.max(box.getBoundingSphere(new THREE.Sphere()).radius,.001);
+const sc=R/10;
+ctl.target.copy(tgt);ctl.minDistance=R*.3;ctl.maxDistance=R*30;
+[pcam,ocam].forEach(c=>{c.near=R*.1;c.far=R*80;c.updateProjectionMatrix()});
+hid.forEach(h=>{h.material.dashSize=R*.035;h.material.gapSize=R*.022});
+/* ---- spigoli di giunzione: tra solidi diversi con facce sullo stesso piano non si disegna alcuna linea ----
+   Per ogni tratto di spigolo si controlla, con 24 sonde attorno ad esso, quanto materiale lo circonda:
+   metà (superficie piana: giunzione) o tutto (spigolo interno) → tratto eliminato; altrimenti è uno spigolo vero. */
+function cleanSeams(){
+  const ms=solids.children;if(ms.length<2)return;
+  solids.updateMatrixWorld(true);
+  const dl=R*.004,boxes=ms.map(m=>new THREE.Box3().setFromObject(m));
+  const co=[new Set(),new Set(),new Set()],wv=new THREE.Vector3();
+  ms.forEach(m=>{if(/Cylinder|Sphere/.test(m.geometry.type))return;const pa=m.geometry.attributes.position;
+    for(let i=0;i<pa.count;i++){wv.fromBufferAttribute(pa,i).applyMatrix4(m.matrixWorld);for(let k=0;k<3;k++)co[k].add(Math.round(wv.getComponent(k)*1000)/1000)}});
+  const rc=new THREE.Raycaster(),RD=new THREE.Vector3(.5127,.6934,.5081).normalize();
+  const inside=p=>{rc.set(p,RD);for(const m of ms)if(rc.intersectObject(m,false).length%2)return true;return false};
+  const V3=THREE.Vector3,A=new V3(),B=new V3(),M=new V3(),P=new V3(),u1=new V3(),u2=new V3();
+  function seam(mid,dir){
+    const ax=Math.abs(dir.x)<.6?new V3(1,0,0):new V3(0,1,0);
+    u1.crossVectors(dir,ax).normalize();u2.crossVectors(dir,u1);
+    let f=0;const N=24;
+    for(let k=0;k<N;k++){const an=(k+.5)*2*Math.PI/N;P.copy(mid).addScaledVector(u1,Math.cos(an)*dl).addScaledVector(u2,Math.sin(an)*dl);if(inside(P))f++}
+    return Math.abs(f-N/2)<=1||f>=N-2}
+  ms.forEach((m,mi)=>{
+    const U=m.userData,src=U.base,out=[];
+    for(let i=0;i<src.length;i+=6){
+      A.set(src[i],src[i+1],src[i+2]).applyMatrix4(m.matrixWorld);B.set(src[i+3],src[i+4],src[i+5]).applyMatrix4(m.matrixWorld);
+      const sb=new THREE.Box3().setFromPoints([A,B]).expandByScalar(dl*2);
+      const lp=t=>[src[i]+(src[i+3]-src[i])*t,src[i+1]+(src[i+4]-src[i+1])*t,src[i+2]+(src[i+5]-src[i+2])*t];
+      if(!boxes.some((b,j)=>j!==mi&&b.intersectsBox(sb))){for(let k=0;k<6;k++)out.push(src[i+k]);continue}
+      const d=new V3().subVectors(B,A),L=d.length();if(L<1e-9)continue;
+      const dir=d.clone().divideScalar(L),ad=[Math.abs(d.x),Math.abs(d.y),Math.abs(d.z)],ax=ad.indexOf(Math.max(...ad));
+      const a0=A.getComponent(ax),a1=B.getComponent(ax);let ts=[0,1];
+      co[ax].forEach(c=>{const t=(c-a0)/(a1-a0);if(t>1e-4&&t<1-1e-4)ts.push(t)});
+      ts.sort((p,q)=>p-q);ts=ts.filter((t,k)=>k===0||t-ts[k-1]>1e-4);
+      if(ts.length>60)ts=Array.from({length:25},(_,k)=>k/24);
+      let rs=null;
+      for(let k=0;k<ts.length-1;k++){
+        M.copy(A).lerp(B,(ts[k]+ts[k+1])/2);
+        if(!seam(M,dir)){if(rs===null)rs=ts[k];if(k===ts.length-2){out.push(...lp(rs),...lp(ts[k+1]));rs=null}}
+        else if(rs!==null){out.push(...lp(rs),...lp(ts[k]));rs=null}
+      }
+    }
+    const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(out.concat(U.ex),3));
+    U.l.geometry.dispose();U.l.geometry=g2;U.h.geometry=g2;U.h.computeLineDistances()});
+}
+/* le trasformazioni vengono «cotte» nelle coordinate: i vertici condivisi da solidi adiacenti diventano identici al bit
+   e tra facce complanari non compaiono sottili fessure chiare */
+solids.children.forEach(m=>{m.updateMatrixWorld(true);const M=m.matrixWorld.clone(),U=m.userData;
+  m.geometry.applyMatrix4(M);U.l.geometry.applyMatrix4(M);
+  m.position.set(0,0,0);m.rotation.set(0,0,0);m.updateMatrix();m.updateMatrixWorld(true);U.h.computeLineDistances()});
+
+/* facce interne (di contatto tra solidi): si eliminano, altrimenti il loro bordo affiora come una sottile linea chiara lungo le giunzioni */
+(function dropInternalFaces(){
+  return;
+  const ms=solids.children;if(ms.length<2)return;
+  const dl=R*.004,V3=THREE.Vector3,boxes=ms.map(m=>new THREE.Box3().setFromObject(m));
+  const rc=new THREE.Raycaster(),RD=new V3(.5127,.6934,.5081).normalize();
+  const inMesh=(m,p)=>{rc.set(p,RD);return rc.intersectObject(m,false).length%2===1};
+  const plans=ms.map((m,mi)=>{
+    const g0=m.geometry,g=g0.index?g0.toNonIndexed():g0,pa=g.attributes.position,na=g.attributes.normal,nt=pa.count/3;
+    if(nt>200)return null;
+    const keep=new Array(nt).fill(true);let dropped=0;
+    for(let t=0;t<nt;t++){
+      const v=[0,1,2].map(k=>new V3().fromBufferAttribute(pa,3*t+k)),c=v[0].clone().add(v[1]).add(v[2]).divideScalar(3);
+      const tb=new THREE.Box3().setFromPoints(v).expandByScalar(dl*2);
+      if(!boxes.some((b,j)=>j!==mi&&b.intersectsBox(tb)))continue;
+      let n=na?new V3().fromBufferAttribute(na,3*t):new V3().crossVectors(v[1].clone().sub(v[0]),v[2].clone().sub(v[0]));
+      n.normalize();
+      if(inMesh(m,c.clone().addScaledVector(n,dl)))n.negate();
+      const S=[c];v.forEach((q,k)=>{S.push(q.clone().lerp(c,.08));S.push(q.clone().add(v[(k+1)%3]).multiplyScalar(.5).lerp(c,.08))});
+      const covered=S.every(q=>{const pr=q.addScaledVector(n,dl);return ms.some((o,j)=>j!==mi&&inMesh(o,pr))});
+      if(covered){keep[t]=false;dropped++}
+    }
+    return dropped?{g:g,keep:keep}:null});
+  plans.forEach((pl,mi)=>{if(!pl)return;
+    const pa=pl.g.attributes.position,na=pl.g.attributes.normal,P=[],N=[];
+    pl.keep.forEach((k,t)=>{if(!k)return;for(let q=0;q<3;q++){P.push(pa.getX(3*t+q),pa.getY(3*t+q),pa.getZ(3*t+q));if(na)N.push(na.getX(3*t+q),na.getY(3*t+q),na.getZ(3*t+q))}});
+    const ng=new THREE.BufferGeometry();ng.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+    if(na)ng.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));else ng.computeVertexNormals();
+    ms[mi].geometry.dispose();ms[mi].geometry=ng});
+})();
+
+
+/* ---- porte e finestre: contorni a linee sulle facce (dopo la pulizia delle giunzioni, che altrimenti li cancellerebbe) ---- */
+const OPEN=[];
+(S.openings||[]).forEach(o=>{let P=o.pts;
+  if(!P){const [x,y,z]=o.at,[w,h]=o.size,f=o.face||'front';
+    P=f==='front'||f==='back'?[[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z]]:
+      f==='top'?[[x,y,z],[x+w,y,z],[x+w,y,z+h],[x,y,z+h]]:[[x,y,z],[x,y,z+w],[x,y+h,z+w],[x,y+h,z]]}
+  P.forEach((p,i)=>OPEN.push([new THREE.Vector3(...p),new THREE.Vector3(...P[(i+1)%P.length])]))});
+if(OPEN.length){const g=new THREE.BufferGeometry().setFromPoints(OPEN.flat());
+  const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x1c2733}));
+  const h=new THREE.LineSegments(g,new THREE.LineDashedMaterial({color:0x1c2733,dashSize:R*.035,gapSize:R*.022,depthFunc:THREE.GreaterDepth,depthWrite:false,transparent:true}));
+  h.computeLineDistances();h.renderOrder=10;h.visible=false;hid.push(h);scene.add(l,h);OPEN.lines=[l,h]}
+
+let gridRef=null;
+/* ---- piano di appoggio ---- */
+{const step=Math.pow(10,Math.floor(Math.log10(R/2))),n=Math.ceil(R*1.3/step)*2;
+ const grid=new THREE.GridHelper(n*step,n,0x7f8ca0,0xaab4c2);grid.position.set(tgt.x,Math.min(0,box.min.y),tgt.z);
+ grid.material.transparent=true;grid.material.opacity=.45;scene.add(grid);gridRef=grid}
+
+/* ---- legenda ---- */
+const q=document.getElementById('q');
+S.solids.forEach(s=>{if(!s.label)return;const d=document.createElement('div'),i=document.createElement('i');i.style.background=s.color||'#b8bcc4';d.appendChild(i);d.appendChild(document.createTextNode(s.label));q.appendChild(d)});
+(S.legend||[]).forEach(t=>{const d=document.createElement('div');d.textContent=t;q.appendChild(d)});
+
+/* ---- viste ---- */
+const dirs={iso:S.isoDir||[1,.8,1.15],front:[0,0,1],left:[-1,0,0],right:[1,0,0],top:[0,1,.002]};
+function fitDist(){const vf=THREE.MathUtils.degToRad(pcam.fov),hf=2*Math.atan(Math.tan(vf/2)*pcam.aspect);return 1.15*R/Math.sin(Math.min(vf,hf)/2)}
+function go(n){exitObl();const d=new THREE.Vector3(...dirs[n]).normalize().multiplyScalar(fitDist());
+  cam.position.copy(tgt).add(d);cam.up.set(0,1,0);cam.zoom=1;cam.updateProjectionMatrix();ctl.target.copy(tgt);ctl.update();refreshDims()}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
+function zoom(k){if(cam.isOrthographicCamera){cam.zoom=Math.min(8,Math.max(.3,cam.zoom*k));cam.updateProjectionMatrix()}
+  else{const t=ctl.target;cam.position.sub(t).multiplyScalar(1/k).add(t)}ctl.update()}
+document.getElementById('zi').onclick=()=>zoom(1.25);
+document.getElementById('zo').onclick=()=>zoom(.8);
+
+/* direzione dei raggi proiettanti (dall'osservatore al modello): nelle assonometrie oblique non coincide con l'asse della camera */
+const viewFwd=c=>c.userData.fwd?c.userData.fwd.clone().applyQuaternion(c.quaternion):c.getWorldDirection(new THREE.Vector3());
+let exitObl=()=>{},fitObl=()=>{};
+
+/* ---- quote secondo UNI ISO 129-1 ----
+   p,q = punti misurati sul solido; off = distanza (e direzione preferita) della linea di quota; «fixed»: true blocca la direzione.
+   Linea di misura continua fine e non interrotta; frecce chiuse annerite a 30°, tutte uguali (esterne se manca lo spazio,
+   punto tra due quote in serie molto corte); linee di riferimento che partono dall'elemento e oltrepassano di poco la linea
+   di misura; valore parallelo alla linea di misura, al di sopra e staccato, leggibile dal basso o da destra, senza riquadro.
+   Le misure grafiche sono in millimetri: sul PDF sono mm di carta, a schermo 1 mm = PXMM pixel. */
+const ISO={arrow:3,half:3*Math.tan(Math.PI/12),over:2,text:3.53,gap:1,first:10,step:8,charW:1.96,dot:.6};
+const PXMM=3.4;
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+/* Linee di misura e di riferimento sono SEMPRE parallele agli assi: la linea di misura perché p e q differiscono in una
+   sola coordinata (lo controlla build.py), quelle di riferimento perché corrono lungo un asse n perpendicolare alla misura.
+   Per ogni n si cercano due punti reali del modello con la stessa coordinata di p e di q nella direzione misurata e la
+   stessa terza coordinata: da lì partono le due linee di riferimento. */
+const AXES=[V(1,0,0),V(-1,0,0),V(0,1,0),V(0,-1,0),V(0,0,1),V(0,0,-1)];
+function onEdge(p){const tol=R*.004,ln=new THREE.Line3(),near=V(0,0,0);
+  if(OPEN.some(([a,b])=>ln.set(a,b).closestPointToPoint(p,true,near).distanceTo(p)<tol))return true;
+  return solids.children.some(m=>{const e=m.userData.l.geometry.attributes.position;
+    for(let i=0;i<e.count;i+=2){ln.start.fromBufferAttribute(e,i);ln.end.fromBufferAttribute(e,i+1);if(ln.closestPointToPoint(p,true,near).distanceTo(p)<tol)return true}
+    return false})}
+const VERTS=[];solids.children.forEach(m=>{const a=m.geometry.attributes.position;for(let i=0;i<a.count;i++)VERTS.push(V(0,0,0).fromBufferAttribute(a,i))});
+OPEN.forEach(s=>VERTS.push(s[0]));
+const BOXES=solids.children.map(m=>new THREE.Box3().setFromObject(m).expandByScalar(R*.004));
+function dimDirs(P,Q,hint,fixed){
+  const tol=R*.004,u=Q.clone().sub(P).normalize(),axis=v=>[Math.abs(v.x),Math.abs(v.y),Math.abs(v.z)].indexOf(Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z)));
+  let ns=AXES.filter(n=>Math.abs(n.dot(u))<.01);
+  if(fixed&&hint)ns=[ns.reduce((x,y)=>y.dot(hint)>x.dot(hint)?y:x)];
+  const end=p=>{const l=VERTS.filter(v=>Math.abs(v.getComponent(axis(u))-p.getComponent(axis(u)))<tol);if(onEdge(p))l.push(p.clone());return l};
+  const EP=end(P),EQ=end(Q),out=[];
+  ns.forEach(n=>{const w=3-axis(u)-axis(n),found=[];
+    const ws=EP.concat(EQ).map(v=>v.getComponent(w)).concat(P.getComponent(w)).sort((a,b)=>Math.abs(a-P.getComponent(w))-Math.abs(b-P.getComponent(w)));
+    for(const c of ws){if(found.length>=3)break;if(found.some(f=>Math.abs(f.c-c)<tol))continue;
+      /* tra i punti allineati, quello più esterno nella direzione n */
+      const far=l=>l.filter(v=>Math.abs(v.getComponent(w)-c)<tol).reduce((b,v)=>!b||v.dot(n)>b.dot(n)+tol?v:b,null);
+      let F=far(EP),G=far(EQ),pen=Math.abs(c-P.getComponent(w))>tol?.3:0;
+      /* un solo estremo ha un vertice: l'altro parte dal punto corrispondente, purché stia sul corpo di un solido */
+      const proj=(p,o)=>{const q=p.clone().setComponent(w,c).setComponent(axis(n),o.getComponent(axis(n)));return BOXES.some(b=>b.containsPoint(q))?q:null};
+      if(F&&!G){G=proj(Q,F);pen+=1.5}else if(G&&!F){F=proj(P,G);pen+=1.5}
+      if(F&&G)found.push({c:c,n:n,FP:F,FQ:G,pen:pen})}
+    out.push(...found)});
+  return out.length?out:ns.map(n=>({n:n,FP:P.clone(),FQ:Q.clone(),pen:0}))}
+const DIMS=(S.dims||[]).map(d=>{const P=V(...d.p),Q=V(...d.q),hint=(d.off&&(d.off[0]||d.off[1]||d.off[2]))?V(...d.off):null;
+  return {i:(S.dims||[]).indexOf(d),P:P,Q:Q,dirs:dimDirs(P,Q,hint,d.fixed),hint:hint,t:String(d.text)}})
+  .filter(d=>d.dirs.length&&d.P.distanceTo(d.Q)>1e-9).sort((a,b)=>a.P.distanceTo(a.Q)-b.P.distanceTo(b.Q)); /* le minori più vicine al disegno */
+
+/* ---- ordinamento delle quote ----
+   Quote dello stesso asse su poche linee parallele agli spigoli dell'ingombro: lunghezze (x) e profondità (z) sul piano di
+   riferimento (y minima), altezze (y) a uno spigolo verticale. Parziali verso l'oggetto, totale sulla linea più esterna.
+   Restano dove sono le quote con simbolo (Ø, R, S, □) o con «libera»: true. Il totale mancante viene aggiunto. */
+const AX=['x','y','z'],axisOf=d=>{const u=d.Q.clone().sub(d.P);return [Math.abs(u.x),Math.abs(u.y),Math.abs(u.z)].indexOf(Math.max(Math.abs(u.x),Math.abs(u.y),Math.abs(u.z)))};
+(S.dims||[]).forEach((d,i)=>{const m=DIMS.find(o=>o.i===i);if(m){m.free=!!d.libera||/^\s*\(?\s*([ØR□]|S[ØR])/.test(m.t)}});
+DIMS.forEach(d=>{d.ax=axisOf(d);const a=d.P.getComponent(d.ax),b=d.Q.getComponent(d.ax);d.lo=Math.min(a,b);d.hi=Math.max(a,b)});
+if(DIMS.length)AX.forEach((k,ax)=>{const lo=box.min[k],hi=box.max[k],tol=R*.004,full=d=>d.ax===ax&&!d.free&&d.lo<lo+tol&&d.hi>hi-tol;
+  if(hi-lo<tol||DIMS.some(full))return;const P=box.min.clone(),Q=box.min.clone().setComponent(ax,hi);
+  DIMS.push({P:P,Q:Q,ax:ax,lo:lo,hi:hi,dirs:[],hint:null,free:false,t:String(+(hi-lo).toFixed(2)).replace('.',',')})});
+/* lato preferito di x e z: quello rivolto verso chi guarda nella vista d'insieme (modificabile con «dimSides») */
+const ISOD=S.isoDir||[1,.8,1.15],SIDE={x:(S.dimSides&&S.dimSides.x)||(ISOD[0]<0?'left':'right'),z:(S.dimSides&&S.dimSides.z)||(ISOD[2]<0?'back':'front')};
+const SX=SIDE.x==='left'?-1:1,SZ=SIDE.z==='back'?-1:1;
+/* distribuisce gli intervalli su linee successive: ogni linea riceve il maggior numero possibile di quote non sovrapposte */
+function dimRows(list){
+  const tol=R*.004,ax=list[0].ax,k=AX[ax],isTot=d=>d.lo<box.min[k]+tol&&d.hi>box.max[k]-tol,seen=[],rows=[];
+  let rest=list.slice().sort((a,b)=>a.hi-b.hi||b.lo-a.lo).filter(d=>!seen.some(s=>Math.abs(s.lo-d.lo)<tol&&Math.abs(s.hi-d.hi)<tol)&&seen.push(d));
+  const tot=rest.filter(isTot);rest=rest.filter(d=>!isTot(d));
+  while(rest.length){let end=-1e9;const row=[],left=[];rest.forEach(d=>{if(d.lo>end-tol){row.push(d);end=d.hi}else left.push(d)});rows.push(row);rest=left}
+  if(tot.length)rows.push(tot.slice(0,1));
+  return rows}
+
+/* geometria piana di una quota (coordinate in mm, y verso il basso): fp,fq punti sull'elemento, a,b estremi della linea di misura */
+function isoDim2D(fp,a,b,fq,t,chainA,chainB){
+  const add=(p,v,k)=>[p[0]+v[0]*k,p[1]+v[1]*k],sub=(p,q)=>[p[0]-q[0],p[1]-q[1]],len=v=>Math.hypot(v[0],v[1]);
+  const unit=v=>{const l=len(v)||1;return [v[0]/l,v[1]/l]};
+  const L=len(sub(b,a)),u=unit(sub(b,a)),tw=t.length*ISO.charW,segs=[],arrows=[],dots=[];
+  [[fp,a],[fq,b]].forEach(([f,e])=>{const v=sub(e,f);if(len(v)>.2)segs.push([f,add(e,unit(v),ISO.over)])});
+  const inside=L>=Math.max(2*ISO.arrow+1.5,tw+1); /* se il valore non ci sta, frecce esterne e valore sul prolungamento */
+  const head=(tip,dir)=>{const base=add(tip,dir,-ISO.arrow),n=[-dir[1],dir[0]];arrows.push([tip,add(base,n,ISO.half),add(base,n,-ISO.half)])};
+  let la=a,lb=b;
+  if(inside){head(a,[-u[0],-u[1]]);head(b,u)}
+  else{if(chainA)dots.push(a);else{head(a,u);la=add(a,u,-2*ISO.arrow)}
+       if(chainB)dots.push(b);else{head(b,[-u[0],-u[1]]);lb=add(b,u,2*ISO.arrow)}}
+  /* orientamento del testo: angolo in coordinate con y verso l'alto, mai capovolto */
+  let ang=Math.atan2(-u[1],u[0])*180/Math.PI;if(ang>95)ang-=180;else if(ang<=-85)ang+=180;
+  const r=ang*Math.PI/180,up=[-Math.sin(r),-Math.cos(r)];
+  let mid=add(a,sub(b,a),.5);
+  if(!inside&&tw+1>L&&!chainB){mid=add(b,u,ISO.arrow+1+tw/2);lb=add(b,u,ISO.arrow+2+tw)} /* valore sul prolungamento */
+  segs.push([la,lb]);
+  const tp=add(mid,up,ISO.gap),c=add(tp,up,ISO.text*.36),cs=Math.abs(Math.cos(r)),sn=Math.abs(Math.sin(r));
+  return {segs:segs,arrows:arrows,dots:dots,tp:tp,ang:ang,t:t,w:tw,box:{x:c[0],y:c[1],hw:(tw*cs+ISO.text*.72*sn)/2,hh:(tw*sn+ISO.text*.72*cs)/2}}}
+const corners=g=>[[g.box.x-g.box.hw,g.box.y-g.box.hh],[g.box.x+g.box.hw,g.box.y+g.box.hh]];
+function crosses(p,q,r,s){const o=(a,b,c)=>Math.sign((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]));return o(p,q,r)*o(p,q,s)<0&&o(r,s,p)*o(r,s,q)<0}
+
+/* due linee di misura parallele, quasi coincidenti e sovrapposte per un tratto: le quote si confonderebbero */
+function overlaps(a,b){const dx=a[1][0]-a[0][0],dy=a[1][1]-a[0][1],l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+  const at=p=>[(p[0]-a[0][0])*ux+(p[1]-a[0][1])*uy,(p[1]-a[0][1])*ux-(p[0]-a[0][0])*uy],p=at(b[0]),q=at(b[1]);
+  if(Math.abs(p[1])>5||Math.abs(q[1])>5||Math.abs(p[1]-q[1])>2)return false;
+  return Math.min(l,Math.max(p[0],q[0]))-Math.max(0,Math.min(p[0],q[0]))>4}
+/* sceglie per ogni quota direzione e distanza dell'offset, evitando: passaggio sul disegno, linee di misura schiacciate contro
+   il contorno, intersezioni tra linee di quota, valori sovrapposti; premia le quote in serie allineate.
+   W,H = dimensioni in mm del riquadro inquadrato dalla camera */
+function layoutDims(camera,W,H,list,tight){
+  camera.updateMatrixWorld(true);
+  const all=list||DIMS,vd=viewFwd(camera),out=[],free=[];
+  const mm=p=>{const v=p.clone().project(camera);return [v.x*W/2,-v.y*H/2]},dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const rt=V(1,0,0).applyQuaternion(camera.quaternion);
+  const upm=1/Math.max(1e-6,dist(mm(tgt),mm(tgt.clone().addScaledVector(rt,sc)))/sc);
+  const hidden=n=>Math.abs(vd.dot(n))>.93; /* spostamento lungo n invisibile in questa vista */
+  [0,2,1].forEach(ax=>{
+    const group=all.filter(d=>d.ax===ax&&!d.free);if(!group.length)return;
+    let n,base;
+    if(ax===1){ /* altezze: spigolo verticale di profilo, spostamento verso l'esterno */
+      const sx=-SX,sz=SZ;base={x:sx<0?box.min.x:box.max.x,z:sz<0?box.min.z:box.max.z};
+      n=V(sx,0,0);if(hidden(n))n=V(0,0,sz)}
+    else{const s=ax===0?SZ:SX,w=ax===0?'z':'x';base={y:box.min.y};base[w]=s<0?box.min[w]:box.max[w];
+      n=ax===0?V(0,0,s):V(s,0,0);if(hidden(n))n=V(0,-1,0)}
+    let level=0;
+    dimRows(group).forEach(row=>{
+      const vis=row.filter(d=>{const P=d.P.clone(),Q=d.Q.clone();return dist(mm(P),mm(Q))>=(tight?.5:4)});
+      if(!vis.length)return;
+      const off=(ISO.first+level*ISO.step)*upm;level++;
+      vis.forEach(d=>{const F=t=>{const p=V(0,0,0);['x','y','z'].forEach((c,i)=>p[c]=i===ax?t:base[c]);return p};
+        const FP=F(d.P.getComponent(ax)),FQ=F(d.Q.getComponent(ax));
+        out.push({D:d,A:FP.clone().addScaledVector(n,off),B:FQ.clone().addScaledVector(n,off),FP:FP,FQ:FQ})})})});
+  all.filter(d=>d.free).forEach(d=>free.push(d));
+  if(free.length)out.push(...autoDims(camera,W,H,free,tight,out));
+  out.forEach(o=>{const shared=p=>out.some(q=>q!==o&&(q.A.distanceTo(p)<R*.004||q.B.distanceTo(p)<R*.004));o.ca=shared(o.A);o.cb=shared(o.B)});
+  return out}
+/* quote libere (diametri, raggi, «libera»): posizione scelta in base alla vista, senza coprire quelle già allineate */
+function autoDims(camera,W,H,list,tight,done){
+  camera.updateMatrixWorld(true);
+  const persp=camera.isPerspectiveCamera,cp=camera.position.clone(),vd=viewFwd(camera);
+  const rc=new THREE.Raycaster(),meshes=solids.children,out=[];
+  const hit=p=>{let o,dr;if(persp){dr=p.clone().sub(cp).normalize();o=cp}else{dr=vd;o=p.clone().addScaledVector(vd,-R*8)}
+    rc.set(o,dr);rc.near=0;rc.far=R*40;return rc.intersectObjects(meshes,false).length>0};
+  const mm=p=>{const v=p.clone().project(camera);return [v.x*W/2,-v.y*H/2]},dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const rt=V(1,0,0).applyQuaternion(camera.quaternion),up=V(0,1,0).applyQuaternion(camera.quaternion);
+  const upm=1/Math.max(1e-6,dist(mm(tgt),mm(tgt.clone().addScaledVector(rt,sc)))/sc); /* unità del modello per mm */
+  const placed=done.map(o=>({g:isoDim2D(mm(o.FP),mm(o.A),mm(o.B),mm(o.FQ),o.D.t,false,false),A:o.A,B:o.B}));
+  list.forEach(D=>{
+    if(dist(mm(D.P),mm(D.Q))<(tight?.5:4))return; /* quota non misurabile in questa vista */
+    const hd=D.hint?D.hint.clone().normalize():null;
+    const L0=tight?ISO.first*upm:Math.max(D.hint?D.hint.length():R*.14,ISO.first*upm),stp=ISO.step*upm;
+    let best=null;
+    D.dirs.forEach(({n,FP,FQ,pen})=>[0,1,2,3,4].forEach(k=>{
+      /* la linea di misura sta oltre il più esterno dei due punti di partenza */
+      const lv=Math.max(FP.dot(n),FQ.dot(n))+L0+k*stp,A=FP.clone().addScaledVector(n,lv-FP.dot(n)),B=FQ.clone().addScaledVector(n,lv-FQ.dot(n));
+      const g=isoDim2D(mm(FP),mm(A),mm(B),mm(FQ),D.t,false,false);
+      let tot=0,ov=0;const test=p=>{tot++;if(hit(p))ov++};
+      for(let i=0;i<20;i++)test(A.clone().lerp(B,(i+.5)/20));
+      /* il valore non deve finire sul disegno */
+      const onDraw=hit(A.clone().add(B).multiplyScalar(.5).addScaledVector(n,2.5*upm))?3:0;
+      [[FP,A],[FQ,B]].forEach(([f,e])=>[.35,.55,.75,.95].forEach(t=>test(f.clone().lerp(e,t))));
+      const mid=A.clone().add(B).add(FP).add(FQ).multiplyScalar(.25);
+      const tc=persp?cp.clone().sub(mid).normalize():vd.clone().negate(),f=n.dot(tc);
+      /* distanza sulla carta tra la linea di misura e il punto quotato, perpendicolarmente alla linea */
+      const a=mm(A),b=mm(B),p0=mm(FP),l=dist(a,b)||1,sep=Math.abs((b[0]-a[0])*(p0[1]-a[1])-(b[1]-a[1])*(p0[0]-a[0]))/l;
+      let lo=0,cr=0,chain=0,sov=0,ex=0;
+      let thru=0;const through=(segs,b)=>segs.some(([a,c])=>{for(let i=0;i<=30;i++)if(Math.abs(a[0]+(c[0]-a[0])*i/30-b.x)<b.hw&&Math.abs(a[1]+(c[1]-a[1])*i/30-b.y)<b.hh)return true;return false});
+      placed.forEach(q=>{
+        if(through(g.segs,q.g.box))thru++;if(through(q.g.segs,g.box))thru++;
+        if(Math.abs(q.g.box.x-g.box.x)<q.g.box.hw+g.box.hw+.5&&Math.abs(q.g.box.y-g.box.y)<q.g.box.hh+g.box.hh+.5)lo++;
+        const s1=g.segs[g.segs.length-1],s2=q.g.segs[q.g.segs.length-1];
+        if(crosses(s1[0],s1[1],s2[0],s2[1]))cr++;
+        if(overlaps(s1,s2))sov++;
+        g.segs.slice(0,-1).forEach(e=>{if(crosses(e[0],e[1],s2[0],s2[1]))ex++});
+        q.g.segs.slice(0,-1).forEach(e=>{if(crosses(e[0],e[1],s1[0],s1[1]))ex++});
+        if([q.A,q.B].some(x=>x.distanceTo(A)<R*.004||x.distanceTo(B)<R*.004))chain=1});
+      const cost=12*ov/tot+(sep<6?8*(1-sep/6)+2:0)+(f<0?-2.5*f:-.8*f)+.35*k+(hd&&n.dot(hd)<.95?.4:0)+6*lo+3*cr+8*sov+.6*ex-1.5*chain+pen+onDraw+4*thru;
+      if(!best||cost<best.cost)best={cost:cost,g:g,A:A,B:B,FP:FP,FQ:FQ}}));
+    placed.push(best);out.push({D:D,A:best.A,B:best.B,FP:best.FP,FQ:best.FQ})});
+  return out}
+function dimsIn2D(L,map){return L.map(o=>isoDim2D(map(o.FP),map(o.A),map(o.B),map(o.FQ),o.D.t,o.ca,o.cb))}
+
+/* disegno a schermo: un livello SVG sopra il modello, aggiornato a ogni fotogramma */
+const SVGNS='http://www.w3.org/2000/svg',ov=document.createElementNS(SVGNS,'svg');
+ov.setAttribute('id','dims');el.appendChild(ov);
+let dimsOn=false,dimKey='',dimTimer=null,dimL=[],drawn='';
+function refreshDims(force){if(!dimsOn||!DIMS.length)return;
+  const k=(cam.userData.name||(cam.isPerspectiveCamera?'p':'o'))+cam.quaternion.toArray().map(x=>x.toFixed(3)).join(',')+el.clientWidth+'x'+el.clientHeight;
+  if(!force&&k===dimKey)return;dimKey=k;dimL=layoutDims(cam,el.clientWidth/PXMM,el.clientHeight/PXMM);drawn=''}
+function drawDims(){
+  if(!dimsOn){if(drawn!=='off'){ov.innerHTML='';drawn='off'}return}
+  cam.updateMatrixWorld();
+  const W=el.clientWidth,H=el.clientHeight;
+  const G=dimsIn2D(dimL,p=>{const v=p.clone().project(cam);return [(v.x+1)/2*W/PXMM,(1-v.y)/2*H/PXMM]});
+  const f=p=>(p[0]*PXMM).toFixed(1)+' '+(p[1]*PXMM).toFixed(1);let h='';
+  G.forEach(g=>{h+='<path class="l" d="'+g.segs.map(q=>'M'+f(q[0])+'L'+f(q[1])).join('')+'"/>';
+    g.arrows.forEach(a=>h+='<path class="a" d="M'+f(a[0])+'L'+f(a[1])+'L'+f(a[2])+'Z"/>');
+    g.dots.forEach(p=>h+='<circle class="a" cx="'+(p[0]*PXMM)+'" cy="'+(p[1]*PXMM)+'" r="'+(ISO.dot*PXMM)+'"/>');
+    const x=g.tp[0]*PXMM,y=g.tp[1]*PXMM;
+    h+='<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" transform="rotate('+(-g.ang).toFixed(1)+' '+x.toFixed(1)+' '+y.toFixed(1)+')">'+g.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</text>'});
+  if(h!==drawn){ov.innerHTML=h;drawn=h}}
+ctl.addEventListener('change',()=>{if(!dimsOn)return;clearTimeout(dimTimer);dimTimer=setTimeout(()=>refreshDims(),220)});
+
+/* ---- pulsanti ---- */
+function toggle(id,fn){const b=document.getElementById(id);b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);fn(on)}}
+if(DIMS.length)toggle('qt',on=>{dimsOn=on;if(on)refreshDims(true)});else document.getElementById('qt').remove();
+toggle('hl',on=>hid.forEach(h=>h.visible=on));
+toggle('tr',on=>mats.forEach(m=>m.opacity=on?.35:1));
+toggle('pn',on=>{ctl.mouseButtons.LEFT=on?THREE.MOUSE.PAN:THREE.MOUSE.ROTATE;ctl.touches.ONE=on?THREE.TOUCH.PAN:THREE.TOUCH.ROTATE;ren.domElement.style.cursor=on?'move':'grab'});
+toggle('pr',on=>{exitObl();const n=on?ocam:pcam;n.position.copy(cam.position);n.up.copy(cam.up);n.zoom=1;n.updateProjectionMatrix();cam=n;ctl.object=cam;ctl.update();refreshDims(true)});
+ren.domElement.style.cursor='grab';
+
+
+
+
+
+function size(){const w=el.clientWidth,h=el.clientHeight,a=w/h;ren.setSize(w,h,false);
+  pcam.aspect=a;pcam.fov=a<1?40:30;pcam.updateProjectionMatrix();
+  let hh=R*1.2;if(a<1)hh=R*1.2/a;ocam.left=-hh*a;ocam.right=hh*a;ocam.top=hh;ocam.bottom=-hh;ocam.updateProjectionMatrix();fitObl()}
+addEventListener('resize',()=>{size();refreshDims()});size();go('iso');
+(function loop(){requestAnimationFrame(loop);ctl.update();ren.render(scene,cam);drawDims()})();
+</script>
+</body>
+</html>
